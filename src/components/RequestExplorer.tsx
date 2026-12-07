@@ -7,6 +7,7 @@ import { STATUS, STATUS_LABEL, STATUS_DESC, STATUS_HEX } from "../data/mockData"
 import type { Request } from "../data/mockData";
 import { fetchCecoList, type NSCeco } from "../services/sheets";
 import { csvCell, downloadCsv, todayStamp } from "../lib/csv";
+import { cecoDisplayName } from "../lib/ceco";
 import {
   Banknote,
   CalendarClock,
@@ -25,10 +26,6 @@ import {
   Download,
   FilterX,
 } from "lucide-react";
-
-// NetSuite CeCo names come as "Dpto_Nombre_Del_Area" — clean up for a readable label
-const formatCecoName = (nombre: string): string =>
-  nombre.replace(/^Dpto_/, "").replace(/_/g, " ");
 
 // projectNumber comes as "PROJ-842 — SFV_Frialsa_Colombia_AmpliaciónII" — the table
 // only has room for the short code; the full name still shows on hover.
@@ -980,8 +977,8 @@ const RequestExplorer: React.FC<Props> = ({
                         </label>
                         <Combobox
                           options={cecoList.map((c) => ({
-                            value: formatCecoName(c.nombre),
-                            label: formatCecoName(c.nombre),
+                            value: cecoDisplayName(c),
+                            label: cecoDisplayName(c),
                             badge: c.code,
                           }))}
                           value={editDepartment}
