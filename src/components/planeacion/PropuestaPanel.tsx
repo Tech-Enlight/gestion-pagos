@@ -29,6 +29,8 @@ interface Props {
   onSync: () => void;
   /** Contexto de Decisión de Pagos por solicitud (vencimiento, MXN, veredicto). */
   contexto: Map<string, Contexto>;
+  /** Último T/C; convierte las solicitudes que `contexto` no trae (p. ej. las ya en Payment Approved). */
+  tcHoy: number | null;
   cargandoCtx: boolean;
   onMeta: (mxn: number | null) => void;
 }
@@ -102,7 +104,7 @@ const Note: React.FC<{ title: string; children: React.ReactNode; tone: "warn" | 
   );
 };
 
-export const PropuestaPanel: React.FC<Props> = ({ propuesta: p, requestsById, caps, busy, syncPendientes, onDate, onRemove, onSend, onWithdraw, onCancel, onApprove, onReturn, onSync, contexto, cargandoCtx, onMeta }) => {
+export const PropuestaPanel: React.FC<Props> = ({ propuesta: p, requestsById, caps, busy, syncPendientes, onDate, onRemove, onSend, onWithdraw, onCancel, onApprove, onReturn, onSync, contexto, tcHoy, cargandoCtx, onMeta }) => {
   const editable = caps.editar;
   const found = p.items.map((it) => ({ it, r: requestsById.get(it.requestId) }));
   const live = found.filter((f): f is { it: typeof f.it; r: Request } => !!f.r && isOpen(f.r));
@@ -117,7 +119,14 @@ export const PropuestaPanel: React.FC<Props> = ({ propuesta: p, requestsById, ca
   let revisar = 0;
   for (const { r } of live) {
     const c = contexto.get(r.id);
-    if (!c || c.pago.sin_tc) sinDato++; else totalMxn += c.pago.total_mxn;
+    if (c) {
+      if (c.pago.sin_tc) sinDato++; else totalMxn += c.pago.total_mxn;
+    } else {
+      // Respaldo por si `pagos-data` no trae la solicitud (falla de carga o backend desfasado): sin esto
+      // valía $0 aunque tenga monto. Antes de scope=planeacion pasaba con todas las de Payment Approved.
+      const mxn = r.currency === "MXN" ? r.amount : r.amountMXN || (tcHoy ? r.amount * tcHoy : 0);
+      if (mxn > 0) totalMxn += mxn; else sinDato++;
+    }
     if (c?.decision?.color === "rojo") bloquear++;
     else if (c?.decision?.color === "amarillo") revisar++;
   }
@@ -163,8 +172,8 @@ export const PropuestaPanel: React.FC<Props> = ({ propuesta: p, requestsById, ca
       {live.length > 0 && (
         <div style={{ padding: "12px 16px", borderBottom: `1px solid ${T.cardBorder}` }}>
           <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.fontAlt }}>Equivale a</div>
-          <div style={{ ...NUM, fontSize: 18, fontWeight: 700, color: T.text }}>{cargandoCtx && contexto.size === 0 ? "Calculando…" : `${mxnFmt(totalMxn)} MXN`}</div>
-          {(sinDato > 0 && contexto.size > 0) && (
+          <div style={{ ...NUM, fontSize: 18, fontWeight: 700, color: T.text }}>{cargandoCtx && contexto.size === 0 ? "Calculando…" : sinDato === live.length ? "—" : `${mxnFmt(totalMxn)} MXN`}</div>
+          {(sinDato > 0 && !(cargandoCtx && contexto.size === 0)) && (
             <div style={{ marginTop: 4, fontSize: 11, color: T.amber, fontFamily: T.fontAlt }}>{sinDato} sin tipo de cambio o sin datos: no se suma{sinDato === 1 ? "" : "n"}.</div>
           )}
           {(bloquear > 0 || revisar > 0) && (

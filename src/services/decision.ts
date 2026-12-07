@@ -142,7 +142,8 @@ export interface DecisionData {
   oc_data: Record<string, OcRecord>;
   forecast_data: Record<string, ForecastRecord>;
   /** `cross_at`: cuándo se obtuvo el cruce OC/pronóstico (ms epoch); null si aún no hay. */
-  meta: { fecha_hoy: string; fecha_corte: string; total_pagos: number; cross_at: number | null };
+  /** `tc_hoy`: último T/C de /tipo-cambio; null si no llegó (no se inventa uno). */
+  meta: { fecha_hoy: string; fecha_corte: string; total_pagos: number; cross_at: number | null; tc_hoy: number | null };
 }
 
 const MESES: Record<string, number> = {
@@ -210,8 +211,9 @@ function fetchCross(): Promise<CrossCache> {
 export interface LoadOptions {
   /** Recibe los pagos apenas llegan de Sheets, antes de que termine el cruce con OC/pronóstico. */
   onPartial?: (d: DecisionData) => void;
-  /** "abiertas": todas las solicitudes sin pagar (Planeación). Sin valor: solo lo que espera decisión de admin. */
-  scope?: "abiertas";
+  /** "abiertas": todas las sin pagar que aún no están en Payment Approved. "planeacion": lo mismo + Payment Approved (solo Planeación;
+   *  Decisión de Pagos no debe verlas porque no puede decidir sobre ellas). Sin valor: solo lo que espera decisión de admin. */
+  scope?: "abiertas" | "planeacion";
   /** Ignora la caché del cruce (botón Actualizar). Si falla, el error se propaga en vez de usar datos viejos. */
   force?: boolean;
 }
@@ -397,6 +399,7 @@ function assembleData(
       fecha_corte: (pagoRes as any)._meta?.generado?.split("T")[0] || "",
       total_pagos: pagosFlat.length,
       cross_at: crossAt,
+      tc_hoy: TC_HOY,
     },
   };
 }
