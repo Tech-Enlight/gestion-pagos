@@ -344,6 +344,7 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
               caps={caps}
               syncPendientes={syncPendientes}
               contexto={ctx.byId}
+              tcHoy={ctx.tcHoy}
               cargandoCtx={ctx.loading}
               onMeta={(mxn) => void handleMeta(mxn)}
               onDate={handleDate}
