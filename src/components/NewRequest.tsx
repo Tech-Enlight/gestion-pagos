@@ -3,6 +3,7 @@ import { FLUJO_PROPUESTAS } from "../config/flujo";
 const ESTADO_INICIAL = FLUJO_PROPUESTAS ? "Solicitada" : "Autorización";
 import { useAuth } from "../context/AuthContext";
 import { fetchProjects, fetchOCsByProject, fetchVendorName, fetchBillsByOC, fetchCecoList, type NSCeco } from "../services/sheets";
+import { cecoDisplayName } from "../lib/ceco";
 import type { Request } from "../data/mockData";
 import { STATUS, STATUS_LABEL } from "../data/mockData";
 import { Combobox } from "./Combobox";
@@ -68,10 +69,6 @@ const normalizeCurrency = (moneda: string): string => {
   if (m.includes("dollar") || m.includes("usd") || m.includes("dólar")) return "USD";
   return "MXN";
 };
-
-// NetSuite CeCo names come as "Dpto_Nombre_Del_Area" — clean up for a readable label
-const formatCecoName = (nombre: string): string =>
-  nombre.replace(/^Dpto_/, "").replace(/_/g, " ");
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -625,8 +622,8 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
                 ) : (
                   <Combobox
                     options={cecoList.map((c) => ({
-                      value: formatCecoName(c.nombre),
-                      label: formatCecoName(c.nombre),
+                      value: cecoDisplayName(c),
+                      label: cecoDisplayName(c),
                       badge: c.code,
                     }))}
                     value={department}
