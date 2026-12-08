@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Download, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Download, X, ArrowUp, ArrowDown } from "lucide-react";
 import type { Request } from "../data/mockData";
 import {
   loadBills, billsCacheAt, enriquecer, resumir, convertir, parseDay,
@@ -8,7 +8,9 @@ import {
 } from "../services/bills";
 import { csvCell, downloadCsv, todayStamp } from "../lib/csv";
 import { T, NUM } from "./decision/tokens";
-import { Chip, ActionBtn, useEscape } from "./decision/ui";
+import { Chip, ActionBtn } from "./decision/ui";
+import ModalShell from "./ModalShell";
+import "./cuentas.css";
 
 interface Props {
   requests: Request[];
@@ -181,7 +183,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
             <Kpi label="Vence en 7 días" value={sumaTexto(resumen.vencePronto, moneda, tcListo || moneda === "USD")} sub={`${resumen.vencePronto.n} facturas`} color={T.amber} />
             <Kpi label="Vencido sin solicitud en el portal" value={sumaTexto(resumen.vencidoSinSolicitud, moneda, tcListo || moneda === "USD")} sub={`${resumen.vencidoSinSolicitud.n} facturas · nadie ha pedido pagarlas`} color={T.amber} destacado
               onClick={() => { setSoloAntiguas(false); setEstadoF("sin_solicitud"); }} />
-            <Kpi label="Vigente" value={sumaTexto(resumen.vigente, moneda, tcListo || moneda === "USD")} sub={`${resumen.vigente.n} facturas`} color={T.jade} />
+            <Kpi label="Vigente" value={sumaTexto(resumen.vigente, moneda, tcListo || moneda === "USD")} sub={`${resumen.vigente.n} facturas`} color={T.text} />
           </div>
 
           {/* Franja >90 días: higiene de datos, no urgencia */}
@@ -196,7 +198,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <ActionBtn label={soloAntiguas ? "Ocultar" : `Ver las ${resumen.antiguas.n}`} color={T.steel} onClick={() => setSoloAntiguas((v) => !v)} />
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: T.textSub, minHeight: 36, cursor: "pointer" }}>
-                  <input type="checkbox" checked={incluirAntiguas} onChange={(e) => setIncluirAntiguas(e.target.checked)} />
+                  <input type="checkbox" style={{ accentColor: "var(--enl-jade)", width: 16, height: 16 }} checked={incluirAntiguas} onChange={(e) => setIncluirAntiguas(e.target.checked)} />
                   Incluir en los totales
                 </label>
               </div>
@@ -204,7 +206,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
           )}
 
           {/* Antigüedad del saldo */}
-          <section aria-label="Antigüedad del saldo" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginBottom: 20 }}>
+          <section aria-label="Antigüedad del saldo" className="cxp-aging" style={{ marginBottom: 20 }}>
             {TRAMOS.map((t) => {
               const s = resumen.porTramo[t.id as Tramo];
               const fuera = t.id === "mas90" && !incluirAntiguas;
@@ -219,19 +221,19 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
           </section>
 
           {/* Filtros */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }} role="group" aria-label="Filtrar por estado en el portal">
+          <div className="cxp-controls" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }} role="group" aria-label="Filtrar por estado en el portal">
             <Pill active={estadoF === "todas"} onClick={() => setEstadoF("todas")} label={`Todas ${baseRows.length}`} />
             {ESTADOS_PORTAL.map((e) => (
               <Pill key={e.id} active={estadoF === e.id} onClick={() => setEstadoF(e.id)} label={`${e.label} ${conteo(e.id)}`} />
             ))}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-            <input type="search" aria-label="Buscar proveedor, factura u OC" placeholder="Buscar proveedor, factura u OC" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...input, flex: "1 1 260px" }} />
-            <select aria-label="Proyecto" value={proyectoF} onChange={(e) => setProyectoF(e.target.value)} style={input}>
+          <div className="cxp-controls" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+            <input type="search" className="cxp-input" aria-label="Buscar proveedor, factura u OC" placeholder="Buscar proveedor, factura u OC" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...input, flex: "1 1 260px" }} />
+            <select className="cxp-input" aria-label="Proyecto" value={proyectoF} onChange={(e) => setProyectoF(e.target.value)} style={input}>
               <option value="">Todos los proyectos</option>
               {proyectos.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
-            <select aria-label="Subsidiaria" value={subsidiariaF} onChange={(e) => setSubsidiariaF(e.target.value)} style={input}>
+            <select className="cxp-input" aria-label="Subsidiaria" value={subsidiariaF} onChange={(e) => setSubsidiariaF(e.target.value)} style={input}>
               <option value="">Todas las subsidiarias</option>
               {subsidiarias.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
@@ -239,9 +241,9 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
           </div>
 
           {/* Tabla */}
-          <div style={{ ...card, padding: 0, overflowX: "auto" }}>
+          <div style={{ ...card, padding: 0, overflow: "auto", maxHeight: "70vh" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <caption style={{ textAlign: "left", padding: "10px 14px", color: T.textMuted, fontSize: 12 }}>
+              <caption style={{ textAlign: "left", padding: "10px 14px", color: T.textMuted, fontSize: 12, position: "sticky", left: 0 }}>
                 {filtradas.length} de {rows.length} facturas · orden por {sort.key === "dias" ? "días de atraso" : sort.key === "saldo" ? "saldo" : "proveedor"}
               </caption>
               <thead>
@@ -261,9 +263,9 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
                   const st = ESTADO_STYLE[r.estado];
                   const conv = convertir(r.saldo, r.moneda, moneda, tcHoy);
                   return (
-                    <tr key={r.id} tabIndex={0} onClick={() => setSel(r)} onKeyDown={(e) => { if (e.key === "Enter") setSel(r); }}
-                      style={{ cursor: "pointer", borderTop: `1px solid ${T.cardBorder}`, background: sel?.id === r.id ? T.cardBg : undefined }}>
-                      <Td>{r.proveedor}<div style={{ fontSize: 12, color: T.textMuted }}>{r.subsidiaria}</div></Td>
+                    <tr key={r.id} className="cxp-row" onClick={() => setSel(r)}
+                      style={{ borderTop: `1px solid ${T.cardBorder}`, background: sel?.id === r.id ? T.cardBg : undefined }}>
+                      <Td><button type="button" className="cxp-open" onClick={(e) => { e.stopPropagation(); setSel(r); }} aria-label={`Ver detalle de la factura ${r.tranid} de ${r.proveedor}`}>{r.proveedor}</button><div style={{ fontSize: 12, color: T.textMuted }}>{r.subsidiaria}</div></Td>
                       <Td num>{r.tranid}</Td>
                       <Td num>{r.oc ?? "—"}</Td>
                       <Td>{r.proyecto ?? "—"}</Td>
@@ -305,12 +307,12 @@ function Kpi({ label, value, sub, color, destacado, onClick }: { label: string; 
   const body = (
     <>
       <div style={{ fontSize: 12, color: T.textMuted }}>{label}</div>
-      <div style={{ ...NUM, fontSize: 24, fontWeight: 600, color, margin: "4px 0 2px" }}>{value}</div>
+      <div style={{ ...NUM, fontSize: destacado ? 28 : 24, fontWeight: 600, color, margin: "4px 0 2px" }}>{value}</div>
       <div style={{ fontSize: 12, color: T.textMuted }}>{sub}</div>
     </>
   );
   const style: React.CSSProperties = { ...card, textAlign: "left", borderColor: destacado ? `${color}66` : T.cardBorder, fontFamily: T.fontAlt, color: T.text };
-  return onClick ? <button type="button" onClick={onClick} style={{ ...style, cursor: "pointer" }}>{body}</button> : <div style={style}>{body}</div>;
+  return onClick ? <button type="button" className="cxp-kpi" onClick={onClick} style={{ ...style, cursor: "pointer" }}>{body}</button> : <div className="cxp-kpi" style={style}>{body}</div>;
 }
 
 const Pill = ({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) => (
@@ -324,8 +326,8 @@ const Th = ({ children, right, sortable, ariaSort, onSort }: { children: React.R
   <th scope="col" aria-sort={sortable ? ariaSort : undefined}
     style={{ position: "sticky", top: 0, background: T.panelBg, textAlign: right ? "right" : "left", padding: "8px 14px", fontSize: 12, fontWeight: 600, color: T.textMuted, whiteSpace: "nowrap" }}>
     {sortable ? (
-      <button type="button" onClick={onSort} style={{ all: "unset", cursor: "pointer", fontWeight: 600 }}>
-        {children}{ariaSort === "ascending" ? " ↑" : ariaSort === "descending" ? " ↓" : ""}
+      <button type="button" className="cxp-sort" onClick={onSort}>
+        {children}{ariaSort === "ascending" ? <ArrowUp size={12} aria-hidden /> : ariaSort === "descending" ? <ArrowDown size={12} aria-hidden /> : null}
       </button>
     ) : children}
   </th>
@@ -347,9 +349,6 @@ function Esqueleto() {
 }
 
 function Detalle({ row, moneda, tcHoy, onClose }: { row: BillRow; moneda: Moneda; tcHoy: number | null; onClose: () => void }) {
-  useEscape(onClose);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.focus(); }, []);
   const conv = convertir(row.saldo, row.moneda, moneda, tcHoy);
   const st = ESTADO_STYLE[row.estado];
   const campo = (k: string, v: React.ReactNode) => (
@@ -358,14 +357,15 @@ function Detalle({ row, moneda, tcHoy, onClose }: { row: BillRow; moneda: Moneda
     </div>
   );
   return (
-    <div ref={ref} tabIndex={-1} role="dialog" aria-label={`Factura ${row.tranid}`}
-      style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: "min(420px, 100vw)", background: T.modalBg, borderLeft: `1px solid ${T.cardBorder}`, padding: 20, overflowY: "auto", zIndex: 50, color: T.text, fontFamily: T.fontAlt, outline: "none" }}>
+    <ModalShell labelledBy="cxp-detalle-titulo" onClose={onClose} onBackdropClick={onClose}
+      style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--scrim)", display: "flex", justifyContent: "flex-end" }}>
+     <div style={{ width: "min(420px, 100vw)", height: "100%", background: T.modalBg, borderLeft: `1px solid ${T.cardBorder}`, padding: 20, overflowY: "auto", color: T.text, fontFamily: T.fontAlt }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
         <div>
-          <h3 style={{ fontFamily: T.font, fontSize: 17, fontWeight: 600, margin: 0 }}>{row.proveedor}</h3>
+          <h3 id="cxp-detalle-titulo" style={{ fontFamily: T.font, fontSize: 17, fontWeight: 600, margin: 0 }}>{row.proveedor}</h3>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: T.textMuted }}>Factura {row.tranid}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar detalle" style={{ all: "unset", cursor: "pointer", padding: 8, color: T.textSub }}><X size={18} /></button>
+        <button type="button" className="cxp-close" onClick={onClose} aria-label="Cerrar detalle"><X size={18} /></button>
       </div>
       <div style={{ margin: "14px 0 10px" }}><Chip label={ESTADO_LABEL[row.estado]} color={st.color} bg={st.bg} /></div>
       {campo("Saldo", fmtMoney(row.saldo, row.moneda))}
@@ -382,6 +382,7 @@ function Detalle({ row, moneda, tcHoy, onClose }: { row: BillRow; moneda: Moneda
         const d = parseDay(row.duedate), f = parseDay(row.trandate);
         return d && f && d < f ? <p style={{ fontSize: 12, color: T.amber, marginTop: 12 }}>El vencimiento es anterior a la fecha de la factura: revisar el dato en NetSuite.</p> : null;
       })()}
-    </div>
+     </div>
+    </ModalShell>
   );
 }
