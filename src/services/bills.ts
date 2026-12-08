@@ -202,6 +202,10 @@ const TTL_MS = 20 * 60_000;
 let cache: { at: number; data: BillsData } | null = null;
 let inflight: Promise<BillsData> | null = null;
 
+// NetSuite devuelve el nombre de la moneda ("US Dollar"), no el código
+const CODIGO_MONEDA: Record<string, string> = { "US DOLLAR": "USD", "MEXICAN PESO": "MXN", USD: "USD", MXN: "MXN" };
+export const codigoMoneda = (nombre: string) => CODIGO_MONEDA[nombre.trim().toUpperCase()] ?? nombre.trim().toUpperCase();
+
 const num = (v: unknown) => (typeof v === "number" ? v : parseFloat(String(v ?? "")) || 0);
 
 function normalizar(raw: any): BillsData {
@@ -210,7 +214,7 @@ function normalizar(raw: any): BillsData {
     tranid: String(b.tranid ?? ""),
     trandate: String(b.trandate ?? ""),
     duedate: String(b.duedate ?? ""),
-    moneda: String(b.moneda ?? "").toUpperCase(),
+    moneda: codigoMoneda(String(b.moneda ?? "")),
     // Los bills de NetSuite traen el total en negativo; el saldo siempre se maneja positivo
     saldo: Math.abs(num(b.saldo)),
     total: Math.abs(num(b.total)),
