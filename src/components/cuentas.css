@@ -1,0 +1,51 @@
+/* Cuentas por pagar — lo que inline no puede expresar: foco, hover, placeholder y adaptación a pantallas angostas. */
+
+.cxp-aging {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.cxp-kpi { transition: border-color 0.15s, background-color 0.15s; }
+button.cxp-kpi:hover { background: var(--wa-08); }
+button.cxp-kpi:focus-visible,
+.cxp-sort:focus-visible,
+.cxp-open:focus-visible,
+.cxp-close:focus-visible {
+  outline: 2px solid var(--enl-jade);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cxp-input { color-scheme: dark; }
+.cxp-input::placeholder { color: var(--wa-60); }
+
+.cxp-row { transition: background-color 0.12s; cursor: pointer; }
+.cxp-row:hover { background: var(--wa-04); }
+
+/* Celda de proveedor: es el control de teclado que abre el detalle (la fila entera solo es comodidad de mouse) */
+.cxp-open {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.cxp-open:focus-visible { outline: 2px solid var(--enl-jade); outline-offset: 2px; }
+.cxp-sort { all: unset; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.cxp-sort:focus-visible { outline: 2px solid var(--enl-jade); outline-offset: 2px; }
+.cxp-close { all: unset; cursor: pointer; padding: 10px; color: var(--wa-70); display: inline-flex; }
+.cxp-close:hover { color: var(--wa-90); }
+.cxp-close:focus-visible { outline: 2px solid var(--enl-jade); outline-offset: 2px; }
+
+.cxp-controls button, .cxp-controls select, .cxp-controls input[type="search"] { min-height: 36px; }
+
+@media (max-width: 640px) {
+  .cxp-controls button, .cxp-controls select, .cxp-controls input[type="search"] { min-height: 44px; }
+  .cxp-hide-sm { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cxp-kpi, .cxp-row { transition: none; }
+}
