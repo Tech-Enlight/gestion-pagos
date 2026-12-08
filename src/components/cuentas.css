@@ -7,7 +7,7 @@
 }
 
 .cxp-kpi { transition: border-color 0.15s, background-color 0.15s; }
-button.cxp-kpi:hover { background: var(--wa-08); }
+button.cxp-kpi:hover:not(:disabled) { background: var(--wa-08); }
 button.cxp-kpi:focus-visible,
 .cxp-sort:focus-visible,
 .cxp-open:focus-visible,
