@@ -52,7 +52,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
   const [moneda, setMoneda] = useState<Moneda>(() => (localStorage.getItem(MONEDA_KEY) === "MXN" ? "MXN" : "USD"));
   const [incluirAntiguas, setIncluirAntiguas] = useState(false);
   const [estadoF, setEstadoF] = useState<EstadoPortal | "todas">("todas");
-  const [soloAntiguas, setSoloAntiguas] = useState(false);
+  const [tramoF, setTramoF] = useState<Tramo | null>(null);
   const [q, setQ] = useState("");
   const [proyectoF, setProyectoF] = useState("");
   const [subsidiariaF, setSubsidiariaF] = useState("");
@@ -81,36 +81,46 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
   const hoy = useMemo(() => new Date(), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => (data ? enriquecer(data.bills, requests, hoy) : []), [data, requests, hoy]);
   const tcListo = tcHoy != null;
-  const resumen = useMemo(() => resumir(rows, moneda, tcHoy, incluirAntiguas), [rows, moneda, tcHoy, incluirAntiguas]);
-  // Las 131 antiguas no deben contaminar los conteos de los chips cuando los totales las excluyen
-  const baseRows = useMemo(() => (incluirAntiguas || soloAntiguas ? rows : rows.filter((r) => r.tramo !== "mas90")), [rows, incluirAntiguas, soloAntiguas]);
+  // Filtros que acotan el "universo" de indicadores, antigüedad y chips (todos menos estado y tramo, que se explican con ellos)
+  const pasa = useCallback((r: BillRow, conEstado: boolean) => {
+    const needle = q.trim().toLowerCase();
+    return (!conEstado || estadoF === "todas" || r.estado === estadoF) &&
+      (!proyectoF || r.proyecto === proyectoF) &&
+      (!subsidiariaF || r.subsidiaria === subsidiariaF) &&
+      (!needle || [r.proveedor, r.tranid, r.oc, r.proyecto].some((x) => (x ?? "").toLowerCase().includes(needle)));
+  }, [q, estadoF, proyectoF, subsidiariaF]);
+  // Indicadores y antigüedad responden a estado, proyecto, subsidiaria y búsqueda; el tramo es un zoom sobre la tabla, no cambia los totales
+  const alcance = useMemo(() => rows.filter((r) => pasa(r, true)), [rows, pasa]);
+  const resumen = useMemo(() => resumir(alcance, moneda, tcHoy, incluirAntiguas), [alcance, moneda, tcHoy, incluirAntiguas]);
+  const total = useMemo(() => ({
+    n: resumen.vencido.n + resumen.vigente.n,
+    monto: resumen.vencido.monto + resumen.vigente.monto,
+    sinConversion: resumen.vencido.sinConversion + resumen.vigente.sinConversion,
+  }), [resumen]);
+  // Las >90 días solo entran a la tabla si se pidieron (tramo seleccionado) o se incluyen en los totales
+  const visibleTramo = useCallback((r: BillRow) => (tramoF ? r.tramo === tramoF : incluirAntiguas || r.tramo !== "mas90"), [tramoF, incluirAntiguas]);
+  // Conteos de los chips: respetan los demás filtros, pero no el propio estado (así se ve cuántas habría en cada uno)
+  const baseRows = useMemo(() => rows.filter((r) => pasa(r, false) && visibleTramo(r)), [rows, pasa, visibleTramo]);
   const proyectos = useMemo(() => [...new Set(rows.map((r) => r.proyecto).filter(Boolean) as string[])].sort(), [rows]);
   const subsidiarias = useMemo(() => [...new Set(rows.map((r) => r.subsidiaria).filter(Boolean))].sort(), [rows]);
 
   const filtradas = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const base = soloAntiguas ? rows.filter((r) => r.tramo === "mas90") : baseRows;
-    const f = base.filter((r) =>
-      (estadoF === "todas" || r.estado === estadoF) &&
-      (!proyectoF || r.proyecto === proyectoF) &&
-      (!subsidiariaF || r.subsidiaria === subsidiariaF) &&
-      (!needle || [r.proveedor, r.tranid, r.oc, r.proyecto].some((x) => (x ?? "").toLowerCase().includes(needle)))
-    );
+    const f = alcance.filter(visibleTramo);
     const val = (r: BillRow) =>
       sort.key === "dias" ? (r.dias ?? -Infinity) : sort.key === "saldo" ? (convertir(r.saldo, r.moneda, moneda, tcHoy) ?? -Infinity) : r.proveedor.toLowerCase();
     return [...f].sort((a, b) => {
       const x = val(a), y = val(b);
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
     });
-  }, [rows, baseRows, soloAntiguas, estadoF, proyectoF, subsidiariaF, q, sort, moneda, tcHoy]);
+  }, [alcance, visibleTramo, sort, moneda, tcHoy]);
 
-  useEffect(() => { setPage(0); }, [estadoF, proyectoF, subsidiariaF, q, soloAntiguas, incluirAntiguas, sort]);
+  useEffect(() => { setPage(0); }, [estadoF, proyectoF, subsidiariaF, q, tramoF, incluirAntiguas, sort]);
   const pages = Math.max(1, Math.ceil(filtradas.length / PAGE));
   const visibles = filtradas.slice(page * PAGE, page * PAGE + PAGE);
 
   const conteo = (e: EstadoPortal) => baseRows.filter((r) => r.estado === e).length;
-  const hayFiltros = estadoF !== "todas" || !!proyectoF || !!subsidiariaF || !!q || soloAntiguas;
-  const limpiar = () => { setEstadoF("todas"); setProyectoF(""); setSubsidiariaF(""); setQ(""); setSoloAntiguas(false); };
+  const hayFiltros = estadoF !== "todas" || !!proyectoF || !!subsidiariaF || !!q || tramoF !== null;
+  const limpiar = () => { setEstadoF("todas"); setProyectoF(""); setSubsidiariaF(""); setQ(""); setTramoF(null); };
 
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: key === "proveedor" ? 1 : -1 }));
   const ariaSort = (key: SortKey) => (sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none");
@@ -124,7 +134,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
   };
 
   const actualizado = billsCacheAt();
-  const sinConv = resumen.vencido.sinConversion + resumen.vigente.sinConversion;
+  const sinConv = total.sinConversion;
 
   return (
     <div style={{ color: T.text, fontFamily: T.fontAlt, maxWidth: 1400 }}>
@@ -182,9 +192,14 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
             <Kpi label={`Vencido${incluirAntiguas ? "" : ` ≤${CORTE_ANTIGUO_DIAS} días`}`} value={sumaTexto(resumen.vencido, moneda, tcListo || moneda === "USD")} sub={`${resumen.vencido.n} facturas`} color={T.red} />
             <Kpi label="Vence en 7 días" value={sumaTexto(resumen.vencePronto, moneda, tcListo || moneda === "USD")} sub={`${resumen.vencePronto.n} facturas`} color={T.amber} />
             <Kpi label="Vencido sin solicitud en el portal" value={sumaTexto(resumen.vencidoSinSolicitud, moneda, tcListo || moneda === "USD")} sub={`${resumen.vencidoSinSolicitud.n} facturas · nadie ha pedido pagarlas`} color={T.amber} destacado
-              onClick={() => { setSoloAntiguas(false); setEstadoF("sin_solicitud"); }} />
-            <Kpi label="Vigente" value={sumaTexto(resumen.vigente, moneda, tcListo || moneda === "USD")} sub={`${resumen.vigente.n} facturas`} color={T.text} />
+              onClick={() => { setTramoF(null); setEstadoF("sin_solicitud"); }} />
+            <Kpi label="Total abierto" value={sumaTexto(total, moneda, tcListo || moneda === "USD")} sub={`${total.n} facturas · vigente + vencido`} color={T.text} />
           </div>
+          {(estadoF !== "todas" || proyectoF || subsidiariaF || q) && (
+            <p role="status" style={{ margin: "-8px 0 16px", fontSize: 12, color: T.textMuted }}>
+              Indicadores y antigüedad calculados con los filtros activos ({alcance.length} de {rows.length} facturas).
+            </p>
+          )}
 
           {/* Franja >90 días: higiene de datos, no urgencia */}
           {resumen.antiguas.n > 0 && (
@@ -196,7 +211,7 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
                 <div style={{ color: T.textMuted, marginTop: 2 }}>Parecen corte histórico: están fuera de los totales de arriba.</div>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <ActionBtn label={soloAntiguas ? "Ocultar" : `Ver las ${resumen.antiguas.n}`} color={T.steel} onClick={() => setSoloAntiguas((v) => !v)} />
+                <ActionBtn label={tramoF === "mas90" ? "Quitar filtro" : `Ver las ${resumen.antiguas.n}`} color={T.steel} onClick={() => setTramoF((v) => (v === "mas90" ? null : "mas90"))} />
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: T.textSub, minHeight: 36, cursor: "pointer" }}>
                   <input type="checkbox" style={{ accentColor: "var(--enl-jade)", width: 16, height: 16 }} checked={incluirAntiguas} onChange={(e) => setIncluirAntiguas(e.target.checked)} />
                   Incluir en los totales
@@ -211,11 +226,14 @@ export default function CuentasPorPagar({ requests, tcHoy, tcFecha }: Props) {
               const s = resumen.porTramo[t.id as Tramo];
               const fuera = t.id === "mas90" && !incluirAntiguas;
               return (
-                <div key={t.id} style={{ ...card, padding: "10px 12px", opacity: fuera ? 0.7 : 1, borderStyle: fuera ? "dashed" : "solid" }}>
+                <button key={t.id} type="button" className="cxp-kpi" aria-pressed={tramoF === t.id} disabled={s.n === 0}
+                  onClick={() => setTramoF((v) => (v === t.id ? null : (t.id as Tramo)))}
+                  title={tramoF === t.id ? "Quitar el filtro de este tramo" : "Ver solo las facturas de este tramo"}
+                  style={{ ...card, padding: "10px 12px", textAlign: "left", fontFamily: T.fontAlt, color: T.text, cursor: s.n === 0 ? "default" : "pointer", opacity: fuera && tramoF !== t.id ? 0.7 : 1, borderStyle: fuera ? "dashed" : "solid", borderColor: tramoF === t.id ? T.jade : T.cardBorder }}>
                   <div style={{ fontSize: 12, color: T.textMuted }}>{t.label}{fuera ? " · fuera de totales" : ""}</div>
                   <div style={{ ...NUM, fontSize: 16, fontWeight: 600, marginTop: 2 }}>{sumaTexto(s, moneda, tcListo || moneda === "USD")}</div>
                   <div style={{ fontSize: 12, color: T.textMuted }}>{s.n} facturas</div>
-                </div>
+                </button>
               );
             })}
           </section>
