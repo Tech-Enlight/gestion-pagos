@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Cuentas por pagar (Portal de Pagos)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;600;700&family=Albert+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens del portal (src/index.css y decision/tokens.ts): la maqueta no inventa paleta. */
+:root{
+  --jade:#00AA85; --jade-faint:rgba(0,170,133,.14);
+  --steel:#3D7D80; --steel-faint:rgba(61,125,128,.14);
+  --red:#ef4444; --red-faint:rgba(239,68,68,.14);
+  --amber:#f59e0b; --amber-faint:rgba(245,158,11,.14);
+  --page:#121926; --panel:#1a2738; --card:rgba(255,255,255,.04); --line:rgba(255,255,255,.08);
+  --t:rgba(255,255,255,.9); --t2:rgba(255,255,255,.7); --t3:rgba(255,255,255,.6);
+  --font:Alexandria,system-ui,sans-serif; --alt:"Albert Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--t);font-family:var(--font);font-weight:300}
+.num{font-family:var(--alt);font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+.note{font:400 12px var(--alt);color:var(--t3);margin:0 0 18px}
+header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1{margin:0;font:700 22px var(--font)}
+.sub{font:400 13px var(--alt);color:var(--t3);margin-top:4px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:500 13px var(--alt);color:var(--t2);background:transparent;border:0;padding:8px 14px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--jade-faint);color:var(--jade);font-weight:700}
+.btn{font:500 13px var(--alt);color:var(--t);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:36px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.btn:hover{background:rgba(255,255,255,.08)}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.kpi .l{font:600 12px var(--alt);margin-bottom:4px}
+.kpi .v{font:800 22px var(--alt);font-variant-numeric:tabular-nums;color:var(--t)}
+.kpi .s{font:400 12px var(--alt);color:var(--t3);margin-top:2px}
+.kpi.focus{border-color:rgba(245,158,11,.45);background:var(--amber-faint)}
+.legacy{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px dashed rgba(255,255,255,.22);border-radius:8px;padding:12px 16px;margin-bottom:14px}
+.legacy p{margin:0;font:400 13px/1.5 var(--alt);color:var(--t2);max-width:70ch}
+.legacy strong{color:var(--t);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.panel h2{margin:0 0 12px;font:600 13px var(--font)}
+.aging{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:end;height:170px}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:6px}
+.bar{border-radius:4px 4px 0 0;min-height:2px}
+.col .a{font:700 13px var(--alt);font-variant-numeric:tabular-nums;text-align:center}
+.col .b{font:400 12px var(--alt);color:var(--t3);text-align:center}
+.col.out .bar{background:repeating-linear-gradient(135deg,rgba(255,255,255,.25) 0 4px,transparent 4px 8px);border:1px solid rgba(255,255,255,.25)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{font:500 12px var(--alt);color:var(--t2);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--jade);color:var(--jade);background:var(--jade-faint);font-weight:700}
+.chip .n{opacity:.8;margin-left:4px}
+.field{font:400 13px var(--alt);color:var(--t);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:36px}
+table{width:100%;border-collapse:collapse;font-family:var(--alt)}
+caption{text-align:left;font:400 12px var(--alt);color:var(--t3);padding-bottom:8px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font:600 12px var(--alt);color:var(--t3);letter-spacing:.02em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--line)}
+th.r,td.r{text-align:right}
+td{font:400 13px var(--alt);color:var(--t);padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+td .m{display:block;font:400 12px var(--alt);color:var(--t3);margin-top:2px}
+tr:hover td{background:rgba(255,255,255,.03)}
+.tag{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--alt);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.tag i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.t-warn{color:var(--amber);background:var(--amber-faint)}
+.t-steel{color:#7cc4c7;background:var(--steel-faint)}
+.t-jade{color:var(--jade);background:var(--jade-faint)}
+.t-gray{color:var(--t2);background:rgba(255,255,255,.08)}
+.late{color:var(--red);font-weight:700}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font:400 12px var(--alt);color:var(--t3)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.aging{height:150px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="note">Maqueta de diseño — cifras reales de NetSuite al 7-dic-2026 (agregadas, en USD al T/C 19.7427); proveedores y facturas de las filas son de ejemplo. No es la pantalla final.</p>
+
+<header class="top">
+  <div>
+    <h1>Cuentas por pagar</h1>
+    <div class="sub">Facturas de proveedor abiertas en NetSuite · actualizado 7 dic 2026, 14:32 · T/C 19.7427 del 4 dic</div>
+  </div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Moneda de los totales">
+      <button aria-pressed="true">USD</button><button aria-pressed="false">MXN</button>
+    </div>
+    <button class="btn" aria-label="Actualizar datos de NetSuite">Actualizar</button>
+    <button class="btn" aria-label="Exportar la vista filtrada a CSV">Exportar CSV</button>
+  </div>
+</header>
+
+<section class="kpis" aria-label="Indicadores">
+  <div class="kpi"><div class="l" style="color:var(--red)">Vencido · hasta 90 días</div><div class="v">$759 mil</div><div class="s">176 facturas · USD</div></div>
+  <div class="kpi"><div class="l" style="color:var(--amber)">Vence en 7 días</div><div class="v">$69 mil</div><div class="s">20 facturas</div></div>
+  <div class="kpi focus"><div class="l" style="color:var(--amber)">Vencido sin solicitud en el portal</div><div class="v">$185 mil</div><div class="s">52 facturas · 39 sin solicitud, 13 sin OC</div></div>
+  <div class="kpi"><div class="l" style="color:var(--t2)">Vigente (aún no vence)</div><div class="v">$1.74 M</div><div class="s">191 facturas</div></div>
+</section>
+
+<section class="legacy" aria-label="Facturas de más de 90 días">
+  <p><strong>131 facturas con más de 90 días de atraso (USD 1.70 M)</strong> no se cuentan arriba. 115 tienen más de un año y ninguna tiene solicitud en el portal: probablemente quedaron abiertas en NetSuite sin cerrarse.</p>
+  <div class="tools"><button class="btn">Ver las 131</button><button class="btn" aria-pressed="false">Incluir en los totales</button></div>
+</section>
+
+<section class="panel" aria-labelledby="h-aging">
+  <h2 id="h-aging">Antigüedad del saldo (USD)</h2>
+  <div class="aging">
+    <div class="col"><div class="a">$1.74 M</div><div class="bar" style="height:100%;background:var(--steel)"></div><div class="b">Vigente · 191</div></div>
+    <div class="col"><div class="a">$614 mil</div><div class="bar" style="height:35%;background:var(--amber)"></div><div class="b">1–30 días · 149</div></div>
+    <div class="col"><div class="a">$145 mil</div><div class="bar" style="height:8.4%;background:var(--red)"></div><div class="b">31–60 días · 27</div></div>
+    <div class="col"><div class="a">$0</div><div class="bar" style="height:0"></div><div class="b">61–90 días · 0</div></div>
+    <div class="col out"><div class="a">$1.70 M</div><div class="bar" style="height:97.6%"></div><div class="b">Más de 90 · 131 · fuera de totales</div></div>
+  </div>
+</section>
+
+<div class="filters" role="group" aria-label="Filtros">
+  <button class="chip" aria-pressed="true">Todas<span class="n num">176</span></button>
+  <button class="chip" aria-pressed="false">Sin solicitud<span class="n num">39</span></button>
+  <button class="chip" aria-pressed="false">Sin OC<span class="n num">13</span></button>
+  <button class="chip" aria-pressed="false">Solicitada<span class="n num">108</span></button>
+  <button class="chip" aria-pressed="false">En propuesta o programada<span class="n num">3</span></button>
+  <button class="chip" aria-pressed="false">Pagada en portal · falta en NetSuite<span class="n num">13</span></button>
+  <input class="field" type="search" placeholder="Buscar proveedor, factura u OC" aria-label="Buscar proveedor, factura u OC" style="margin-left:auto;min-width:240px">
+  <select class="field" aria-label="Proyecto o departamento"><option>Todos los proyectos</option></select>
+  <select class="field" aria-label="Subsidiaria"><option>Todas las subsidiarias</option></select>
+</div>
+
+<table>
+  <caption>176 facturas vencidas hasta 90 días · ordenadas por días de atraso</caption>
+  <thead><tr>
+    <th scope="col">Proveedor</th><th scope="col">Factura</th><th scope="col">OC</th><th scope="col">Proyecto</th>
+    <th scope="col" class="r">Vence</th><th scope="col" class="r">Saldo</th><th scope="col" class="r">Saldo USD</th><th scope="col">Estado en el portal</th>
+  </tr></thead>
+  <tbody>
+    <tr><td>VEN-000 Proveedor A<span class="m">Enerclima</span></td><td class="num">A151</td><td class="num">PO-00098979</td><td>O&amp;M · Fase IV</td>
+      <td class="r num"><span class="late">25 d</span><span class="m">12 nov 2026</span></td><td class="r num">MXN 631,005.20</td><td class="r num">$31,961</td><td><span class="tag t-steel"><i></i>Solicitada</span></td></tr>
+    <tr><td>VEN-000 Proveedor B<span class="m">Enerclima</span></td><td class="num">IN124010</td><td class="num">PO-00098805</td><td>SFV · Truck</td>
+      <td class="r num"><span class="late">35 d</span><span class="m">2 nov 2026</span></td><td class="r num">USD 53,655.28</td><td class="r num">$53,655</td><td><span class="tag t-steel"><i></i>Solicitada</span></td></tr>
+    <tr><td>VEN-000 Proveedor C<span class="m">Enerclima</span></td><td class="num">A2162</td><td class="num">—</td><td>Dpto Marketing</td>
+      <td class="r num"><span class="late">7 d</span><span class="m">30 nov 2026</span></td><td class="r num">MXN 509,650.06</td><td class="r num">$25,814</td><td><span class="tag t-gray"><i></i>Sin OC</span></td></tr>
+    <tr><td>VEN-000 Proveedor D<span class="m">Enerclima</span></td><td class="num">QR61929</td><td class="num">PO-00098802</td><td>SFV · Reynosa</td>
+      <td class="r num"><span class="late">23 d</span><span class="m">14 nov 2026</span></td><td class="r num">USD 25,496.80</td><td class="r num">$25,497</td><td><span class="tag t-jade"><i></i>Programada</span></td></tr>
+    <tr><td>VEN-000 Proveedor E<span class="m">NZF</span></td><td class="num">FV-2291</td><td class="num">PO-00098741</td><td>Dpto Compras</td>
+      <td class="r num"><span class="late">12 d</span><span class="m">25 nov 2026</span></td><td class="r num">USD 6,120.00</td><td class="r num">$6,120</td><td><span class="tag t-warn"><i></i>Sin solicitud</span></td></tr>
+    <tr><td>VEN-000 Proveedor F<span class="m">Enerclima</span></td><td class="num">X-88104</td><td class="num">PO-00098650</td><td>SFV · Planta 2</td>
+      <td class="r num"><span class="late">9 d</span><span class="m">28 nov 2026</span></td><td class="r num">USD 1,975.40</td><td class="r num">$1,975</td><td><span class="tag t-warn"><i></i>Pagada en portal · falta en NetSuite</span></td></tr>
+  </tbody>
+</table>
+<div class="foot"><span>Mostrando 6 de 176 (muestra)</span><span>Página 1 de 8 · 25 por página</span></div>
+</div>
+</body>
+</html>
