@@ -15,6 +15,7 @@ import RequestExplorer from "./components/RequestExplorer";
 import ExchangeChart from "./components/ExchangeChart";
 import FinanceManagement from "./components/FinanceManagement";
 import DecisionPagos from "./components/DecisionPagos";
+import CuentasPorPagar from "./components/CuentasPorPagar";
 import PlaneacionPagos from "./components/PlaneacionPagos";
 import { FLUJO_PROPUESTAS } from "./config/flujo";
 import { ROLES_PLANEACION } from "./components/planeacion/logic";
@@ -36,7 +37,7 @@ import {
 // user's role can't see, so an inapplicable deep link just renders nothing.
 const VALID_VIEWS = new Set([
   "inicio", "dashboard", "nueva-solicitud", "mis-solicitudes", "aprobaciones",
-  "finanzas", "explorador", "decision-pagos", "planeacion", "tipo-de-cambio", "configuracion", "ayuda",
+  "finanzas", "explorador", "decision-pagos", "cuentas-por-pagar", "planeacion", "tipo-de-cambio", "configuracion", "ayuda",
 ]);
 const getInitialView = () => {
   const requested = new URLSearchParams(window.location.search).get("view");
@@ -284,6 +285,16 @@ function AppContent() {
             <DecisionPagos
               onUpdateRequest={handleUpdateRequest}
               onUpdateRequestBulk={handleUpdateRequestBulk}
+            />
+          )}
+        </RoleGate>
+
+        <RoleGate allowedRoles={["admin", "superadmin", "analista_contable"]}>
+          {currentView === "cuentas-por-pagar" && (
+            <CuentasPorPagar
+              requests={requests}
+              tcHoy={exchangeRateReady ? lastExchangeRate.rate : null}
+              tcFecha={exchangeRateReady ? lastExchangeRate.date : undefined}
             />
           )}
         </RoleGate>
