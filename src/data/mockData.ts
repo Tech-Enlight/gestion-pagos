@@ -62,6 +62,10 @@ export interface Request {
   paymentType?: string;
   ocTotal?: number;
   exchangeRate?: number;
+  /** "factura_ns" = nació de una factura abierta de NetSuite que no tenía solicitud (se planea desde Planeación). */
+  tipoSolicitud?: string;
+  /** id interno del vendor bill de NetSuite del que nació (solo tipoSolicitud = factura_ns). */
+  nsBillId?: string;
   estimatedPaymentDate?: string;
   nsPaymentId?: string;
 }

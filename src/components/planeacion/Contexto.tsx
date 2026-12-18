@@ -4,7 +4,9 @@ import { Chip } from "../decision/ui";
 import type { Contexto } from "./useDecisionContext";
 
 /** Veredicto de Decisión de Pagos (Procede / Revisar / Bloquear) con sus motivos como tooltip. */
-export const VeredictoChip: React.FC<{ ctx?: Contexto; cargando: boolean }> = ({ ctx, cargando }) => {
+export const VeredictoChip: React.FC<{ ctx?: Contexto; cargando: boolean; factura?: boolean }> = ({ ctx, cargando, factura }) => {
+  // POR QUÉ: una factura de NetSuite ya está registrada allá; el cruce OC/pronóstico de Decisión no aplica y marcaría "Bloquear" por no tener OC.
+  if (factura) return <Chip label="Factura en NetSuite" color={T.jade} bg={T.jadeFaint} title="Nació de una factura abierta de NetSuite; no pasa por el cruce de OC y pronóstico." />;
   if (!ctx) return cargando ? <span style={{ fontSize: 11, color: T.textMuted }}>Calculando…</span> : null;
   if (!ctx.decision) return <span style={{ fontSize: 11, color: T.textMuted }}>Calculando…</span>;
   const c = DECISION_COLORS[ctx.decision.color];

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarPlus, CheckCircle2, Loader2, Plus, RefreshCw, Search, Send, Trash2, Undo2, X } from "lucide-react";
+import { CalendarPlus, CheckCircle2, FileText, Loader2, Plus, RefreshCw, Search, Send, Trash2, Undo2, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { enviarEventosPropuesta, fetchPropuestas } from "../services/sheets";
+import { crearSolicitudDeFactura, enviarEventosPropuesta, fetchPropuestas } from "../services/sheets";
+import type { Planeable } from "../services/bills";
 import { STATUS_LABEL } from "../data/mockData";
 import type { Request } from "../data/mockData";
 import type { Propuesta, PropuestaEvento } from "../types/propuestas";
@@ -11,6 +12,7 @@ import { fmtFecha } from "./decision/format";
 import { STALE_DAYS, money, totalsText, waitingDays, waitingLabel, waitingSince } from "./approvals/helpers";
 import { PropuestaPanel } from "./planeacion/PropuestaPanel";
 import { ConfirmModal, DevolverModal, NuevaPropuestaModal } from "./planeacion/Modals";
+import { FacturasModal } from "./planeacion/FacturasModal";
 import { candidatesOf, capsFor, esperaA, isActive, isOpen, pendientesDeSync } from "./planeacion/logic";
 import { totalsByCurrency } from "./approvals/helpers";
 import { useDecisionContext } from "./planeacion/useDecisionContext";
@@ -37,6 +39,7 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [checked, setChecked] = useState<string[]>([]);
   const [nuevaOpen, setNuevaOpen] = useState(false);
+  const [facturasOpen, setFacturasOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [devolverOpen, setDevolverOpen] = useState(false);
   const [orden, setOrden] = useState<"antiguedad" | "vencimiento">("antiguedad");
@@ -150,6 +153,29 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
     if (id) setChecked([]);
   };
 
+  // Facturas abiertas de NetSuite sin solicitud: se crea su solicitud y se agregan a la propuesta en curso
+  const handleAddFacturas = async (bills: Planeable[]) => {
+    if (!current || !editable || !user || bills.length === 0) return;
+    setBusy(true);
+    const creadas: string[] = [];
+    let fallos = 0;
+    // Una por una: el id de la solicitud sale de Date.now() en n8n y en paralelo podría repetirse
+    for (const b of bills) {
+      try { creadas.push((await crearSolicitudDeFactura(b, { email: user.email, name: user.name })).id); } catch { fallos++; }
+    }
+    setBusy(false);
+    setFacturasOpen(false);
+    if (creadas.length === 0) { flash("No se pudo crear ninguna solicitud desde NetSuite. Intenta de nuevo.", true); return; }
+    onReloadRequests?.();
+    await run(
+      creadas.map((requestId) => ({ evento: "agregar" as const, requestId, fechaProgramada: current.fechaCorte })),
+      `${creadas.length} ${plural(creadas.length, "factura agregada", "facturas agregadas")} a «${current.nombre}».`,
+      current.id
+    );
+    // Las que no se pudieron crear no quedan a medias: sin solicitud no hay nada que limpiar
+    if (fallos > 0) flash(`${fallos} ${plural(fallos, "factura no se pudo crear", "facturas no se pudieron crear")}; vuelve a abrir la lista para reintentarlas.`, true);
+  };
+
   const handleRemove = (requestId: string) => {
     if (!current) return;
     void run([{ evento: "quitar", requestId }], `${requestId} regresó a las solicitudes abiertas.`, current.id);
@@ -231,6 +257,7 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
               </select>
             </>
           )}
+          {canCreate && current && editable && <ActionBtn large label="Agregar facturas de NetSuite" color={T.jade} icon={<FileText size={15} />} onClick={() => setFacturasOpen(true)} disabled={busy} />}
           {canCreate && <ActionBtn large solid={visibles.length === 0} label="Nueva propuesta" color={T.jade} icon={<Plus size={15} />} onClick={() => setNuevaOpen(true)} disabled={busy} />}
         </div>
       </div>
@@ -313,7 +340,7 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
                         {stale
                           ? <Chip label={waitingLabel(days)} color={T.amber} bg={T.amberFaint} />
                           : <span style={{ fontSize: 11, color: T.textMuted, fontFamily: T.fontAlt }}>{waitingLabel(days)}</span>}
-                        <VeredictoChip ctx={ctx.byId.get(r.id)} cargando={ctx.loading} />
+                        <VeredictoChip ctx={ctx.byId.get(r.id)} cargando={ctx.loading} factura={r.tipoSolicitud === "factura_ns"} />
                         <VencTexto ctx={ctx.byId.get(r.id)} />
                       </div>
                       <div style={{ marginTop: 2, fontSize: 14, fontWeight: 600, color: T.text, fontFamily: T.font, overflowWrap: "anywhere" }}>{r.beneficiary}</div>
@@ -391,6 +418,9 @@ const PlaneacionPagos: React.FC<Props> = ({ requests, onReloadRequests }) => {
         </div>
       )}
 
+      {facturasOpen && current && (
+        <FacturasModal requests={requests} nombrePropuesta={current.nombre} busy={busy} onConfirm={(b) => void handleAddFacturas(b)} onCancel={() => setFacturasOpen(false)} />
+      )}
       {nuevaOpen && <NuevaPropuestaModal busy={busy} onCreate={(n, f) => void handleCreate(n, f)} onCancel={() => setNuevaOpen(false)} />}
 
       {confirm === "enviar" && current && (

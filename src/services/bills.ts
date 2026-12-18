@@ -151,6 +151,35 @@ export function enriquecer(bills: Bill[], requests: Request[], hoy: Date = new D
   });
 }
 
+// ─── Facturas que Planeación puede convertir en pago aunque nadie las haya solicitado ───
+/** Solicitudes que ya tienen detrás un pago en marcha para esa factura (Draft/Rejected no cuentan). */
+const solicitudDeFactura = (requests: Request[]) => {
+  const m = new Map<string, string>();
+  for (const r of requests) if (r.nsBillId && RANGO[r.status]) m.set(r.nsBillId, r.id);
+  return m;
+};
+
+export interface Planeable extends BillRow {
+  /** Por qué no se puede planear; null si sí se puede. */
+  bloqueo: "mas90" | "ya_solicitada" | "sin_saldo" | null;
+}
+
+/**
+ * Decisión de Finanzas (2026-12-18): las de más de CORTE_ANTIGUO_DIAS quedan bloqueadas hasta que se limpien en NetSuite;
+ * el resto se planea como cualquier solicitud. Con solicitud vigente (por OC o por id de factura) se planea esa solicitud, no se duplica.
+ */
+export function planeables(rows: BillRow[], requests: Request[]): Planeable[] {
+  const porFactura = solicitudDeFactura(requests);
+  return rows.map((r) => ({
+    ...r,
+    bloqueo:
+      r.saldo <= 0 ? "sin_saldo"
+      : r.tramo === "mas90" ? "mas90"
+      : porFactura.has(r.id) || r.estado === "solicitada" || r.estado === "programada" || r.estado === "pagada_portal" ? "ya_solicitada"
+      : null,
+  }));
+}
+
 export interface Suma {
   n: number;
   monto: number; // en la moneda elegida, sin las facturas que no se pudieron convertir

@@ -199,7 +199,7 @@ export const PropuestaPanel: React.FC<Props> = ({ propuesta: p, requestsById, ca
                     {r && <div style={{ fontSize: 12, color: T.textMuted, fontFamily: T.font, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.concept}</div>}
                     {ok && (
                       <div style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <VeredictoChip ctx={contexto.get(it.requestId)} cargando={cargandoCtx} />
+                        <VeredictoChip ctx={contexto.get(it.requestId)} cargando={cargandoCtx} factura={requestsById.get(it.requestId)?.tipoSolicitud === "factura_ns"} />
                         <VencTexto ctx={contexto.get(it.requestId)} />
                       </div>
                     )}

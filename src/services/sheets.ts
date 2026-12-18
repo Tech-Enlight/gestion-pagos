@@ -1,6 +1,7 @@
 import type { Role } from "../types/auth";
 import type { Request } from "../data/mockData";
 import type { Propuesta, PropuestaEvento } from "../types/propuestas";
+import type { Bill } from "./bills";
 
 const BASE = import.meta.env.VITE_N8N_WEBHOOK_BASE;
 const PORTAL_SECRET = import.meta.env.VITE_PORTAL_SHARED_SECRET;
@@ -90,6 +91,33 @@ export async function createRequest(data: Partial<Request>): Promise<Request> {
   });
   if (!res.ok) throw new Error("Error al crear solicitud");
   return res.json();
+}
+
+/**
+ * Crea la solicitud de una factura abierta de NetSuite que nadie había solicitado, para poder planearla.
+ * Monto = saldo real de la factura (el alta normal forzaría IVA 16 %) y `silent` evita los correos de alta:
+ * la crea la propia analista, que ya sabe de ella.
+ */
+export async function crearSolicitudDeFactura(b: Bill, actor: { email: string; name: string }): Promise<Request> {
+  return createRequest({
+    tipoSolicitud: "factura_ns",
+    nsBillId: b.id,
+    silent: true,
+    poNumber: b.oc ?? "",
+    projectNumber: b.proyecto ?? "",
+    beneficiary: b.proveedor,
+    concept: `Factura ${b.tranid} (NetSuite)`,
+    subtotal: b.saldo,
+    iva: 0,
+    amount: b.saldo,
+    currency: b.moneda,
+    department: "Cuentas por pagar",
+    submittedBy: actor.name,
+    submittedByEmail: actor.email,
+    vendorId: b.proveedor_id,
+    paymentType: b.saldo < b.total ? "Parcial" : "Completo",
+    ocTotal: b.total,
+  } as Partial<Request>);
 }
 
 export async function updateRequestStatus(
@@ -319,6 +347,33 @@ export interface NSBillsResponse {
 }
 
 
+
+/**
+ * Pagos de NetSuite ligados a UNA factura (no a la OC). Lo usan las solicitudes que nacieron de una factura
+ * de NetSuite (tipoSolicitud = factura_ns), que pueden no tener OC. Misma forma de respuesta que fetchBillsByOC.
+ * Exige el secreto porque expone datos de proveedores.
+ */
+export async function fetchBillsByBill(billId: string, oc?: string): Promise<NSBillsResponse> {
+  const qs = `billId=${encodeURIComponent(billId)}${oc ? `&oc=${encodeURIComponent(oc)}` : ""}`;
+  const res = await fetch(`${BASE}/pagos-por-bill?${qs}`, { headers: AUTH_HEADERS });
+  if (!res.ok) throw new Error("Error al cargar pagos de NS");
+  const data = await res.json();
+  data.bills = (data.bills || []).map((b: any) => ({ ...b, currency: normalizeCurrency(b.currency) }));
+  return data as NSBillsResponse;
+}
+
+/** Llave con la que se cruza una solicitud con NetSuite (cache y "¿tiene con qué cruzar?"); null si no hay ninguna. */
+export function nsRefDe(r: Pick<Request, "tipoSolicitud" | "nsBillId" | "nsOcInternalId">): string | null {
+  if (r.tipoSolicitud === "factura_ns" && r.nsBillId) return `bill:${r.nsBillId}`;
+  return r.nsOcInternalId ? `oc:${r.nsOcInternalId}` : null;
+}
+
+/** Pagos de NetSuite de una solicitud: por factura si nació de una, si no por el id interno de su OC. */
+export async function fetchPagosNsDe(r: Pick<Request, "tipoSolicitud" | "nsBillId" | "nsOcInternalId" | "poNumber">): Promise<NSBillsResponse> {
+  if (r.tipoSolicitud === "factura_ns" && r.nsBillId) return fetchBillsByBill(r.nsBillId, r.poNumber || undefined);
+  if (!r.nsOcInternalId) throw new Error("La solicitud no tiene OC ni factura de NetSuite");
+  return fetchBillsByOC(r.nsOcInternalId);
+}
 
 export async function fetchBillsByOC(
   poInternalId: string

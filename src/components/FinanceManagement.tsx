@@ -22,7 +22,7 @@ import { STATUS } from "../data/mockData";
 import type { Request, FinanceNote, ExchangeRate } from "../data/mockData";
 import { useAuth } from "../context/AuthContext";
 import type { PaymentData } from "./PaymentModal";
-import { fetchBillsByOC, fetchInvoiceLinkByOC } from "../services/sheets";
+import { fetchPagosNsDe, fetchInvoiceLinkByOC, nsRefDe } from "../services/sheets";
 import type { NSBill } from "../services/sheets";
 
 interface Props {
@@ -248,8 +248,8 @@ const FinanceManagement: React.FC<Props> = ({
 
   // NS-gated "Marcar Pagado" — individual
   const handleMarkPaidGate = async (req: Request) => {
-    if (!req.nsOcInternalId) {
-      setNsBlockMessage("No hay OC vinculada a NetSuite para esta solicitud.");
+    if (!nsRefDe(req)) {
+      setNsBlockMessage("No hay OC ni factura vinculada a NetSuite para esta solicitud.");
       return;
     }
     setNsLoading(true);
@@ -258,7 +258,7 @@ const FinanceManagement: React.FC<Props> = ({
     setNsProjectClient(null);
     setNsInvoiceLink(null);
     try {
-      const data = await fetchBillsByOC(req.nsOcInternalId);
+      const data = await fetchPagosNsDe(req);
       const exactMatch = matchPaymentsForRequest(data.bills, req);
       const candidates = exactMatch.length > 0 ? exactMatch : findUnclaimedBills(data.bills);
       if (candidates.length === 0) {
@@ -308,12 +308,12 @@ const FinanceManagement: React.FC<Props> = ({
       const allOcStatusMap: Record<string, string> = {};
 
       for (const req of selectedRequests) {
-        if (!req.nsOcInternalId) {
+        if (!nsRefDe(req)) {
           blocked.push(req.id);
           continue;
         }
         const [data, invLink] = await Promise.all([
-          fetchBillsByOC(req.nsOcInternalId),
+          fetchPagosNsDe(req),
           req.poNumber ? fetchInvoiceLinkByOC(req.poNumber) : Promise.resolve(null),
         ]);
         const exactMatch = matchPaymentsForRequest(data.bills, req);
