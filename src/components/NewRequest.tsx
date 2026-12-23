@@ -46,7 +46,8 @@ interface NSVendor {
 /*  Props                                                              */
 /* ------------------------------------------------------------------ */
 interface Props {
-  onAddRequest: (req: Request) => void;
+  /** Guarda la solicitud y devuelve la que creó el servidor (con su folio definitivo). */
+  onAddRequest: (req: Omit<Request, "id">) => Promise<Request>;
   onNavigate: (tab: string) => void;
   // All requests currently loaded in the app — used to warn/block on duplicate
   // requests against the same PO. Loaded once at app mount, so a request
@@ -112,6 +113,8 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
   // ---- Post-submit ----
   const [submitted, setSubmitted] = useState(false);
   const [generatedId, setGeneratedId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // ---- Derived from selected OC ----
   const selectedOC = ocList.find((oc) => oc.internal_id === selectedOcId) ?? null;
@@ -288,13 +291,13 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
   // ================================================================
   //  Submit
   // ================================================================
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting) return;
     const e = validate();
     if (Object.keys(e).length > 0) { setErrors(e); return; }
 
-    const newId = `PAY-${String(Math.floor(Math.random() * 900) + 100)}`;
-    const newReq: Request = {
-      id: newId,
+    // Sin id a propósito: el folio lo asigna n8n. Sorteado aquí se repetía y borraba solicitudes ajenas (dic-2026).
+    const newReq: Omit<Request, "id"> = {
       poNumber: selectedOC?.oc_number || "",
       projectNumber: selectedProject ? `${selectedProject.code} — ${selectedProject.name}` : "",
       beneficiary: vendor?.name || "",
@@ -321,9 +324,19 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
       ocTotal,
       exchangeRate,
     };
-    onAddRequest(newReq);
-    setGeneratedId(newId);
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const created = await onAddRequest(newReq);
+      setGeneratedId(created.id);
+      setSubmitted(true);
+    } catch (err) {
+      console.error(err);
+      // La respuesta pudo perderse después de guardar: reintentar a ciegas duplicaría la solicitud
+      setSubmitError("No se pudo confirmar el envío. Recarga y revisa Mis solicitudes antes de intentar de nuevo.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // ================================================================
@@ -331,6 +344,7 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
   // ================================================================
   const resetForm = () => {
     setSubmitted(false);
+    setSubmitError(null);
     setSelectedProjectId("");
     setSelectedOcId("");
     setOcList([]);
@@ -646,12 +660,13 @@ const NewRequest: React.FC<Props> = ({ onAddRequest, onNavigate, existingRequest
           <div className="flex flex-col items-end gap-1.5">
             <button
               onClick={handleSubmit}
-              disabled={checkingPaidStatus || (!!selectedOC && !!selectedOcPaid) || !!duplicateAmountMatch}
+              disabled={submitting || checkingPaidStatus || (!!selectedOC && !!selectedOcPaid) || !!duplicateAmountMatch}
               className="px-8 py-3 rounded-lg text-white font-semibold text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40 hover:opacity-90"
               style={{ backgroundColor: "var(--enl-jade)", fontFamily: "Alexandria, sans-serif" }}
             >
-              Enviar Solicitud →
+              {submitting ? "Enviando…" : "Enviar Solicitud →"}
             </button>
+            {submitError && <p role="alert" className="text-red-400 text-xs">{submitError}</p>}
             {checkingPaidStatus ? (
               <p className="text-white/60 text-xs">Verificando estado de pago en NetSuite…</p>
             ) : selectedOC && selectedOcPaid ? (

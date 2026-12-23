@@ -91,6 +91,7 @@ function AppContent() {
   const handleAddRequest = async (data: any) => {
     const created = await createRequest(data);
     setRequests((prev) => [created, ...prev]);
+    return created;
   };
 
   const handleUpdateRequest = async (
