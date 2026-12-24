@@ -128,6 +128,15 @@ function AppContent() {
     );
   };
 
+  // El evento deja rastro en la hoja Historial de quién capturó el comprobante.
+  const handleSaveProof =
+    user && ["analista_contable", "superadmin"].includes(user.role)
+      ? async (id: string, paymentProof: string) => {
+          await updateFinanceFields(id, { paymentProof, event: "COMPROBANTE_AGREGADO", changedBy: user.email });
+          setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, paymentProof } : r)));
+        }
+      : undefined;
+
   // Bulk variants: one n8n webhook call for the whole batch instead of one
   // per request, so a single digest email goes out per recipient instead of
   // one email per request (see CLAUDE.md § bulk-action email digest).
@@ -233,6 +242,7 @@ function AppContent() {
             )}
             onUpdateRequest={handleUpdateRequest}
             onCreateRequest={() => setCurrentView("nueva-solicitud")}
+            onSaveProof={handleSaveProof}
           />
         )}
 
@@ -280,6 +290,7 @@ function AppContent() {
               requests={requests}
               onUpdateRequest={handleUpdateRequest}
               exchangeRate={exchangeRateReady ? lastExchangeRate.rate : undefined}
+              onSaveProof={handleSaveProof}
             />
           )}
           {currentView === "decision-pagos" && (

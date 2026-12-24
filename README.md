@@ -49,7 +49,7 @@ Cada push a `main` se publica en Vercel. Los cambios de n8n se hacen aparte, en 
 
 ## Documentación
 
-- [CLAUDE.md](CLAUDE.md): arquitectura, reglas de negocio, historial y pendientes.
+- La documentación técnica interna no se versiona; la tiene Tecnología.
 - [DESIGN.md](DESIGN.md): sistema de diseño.
-- [docs/](docs/): diseño de Cuentas por pagar e infografías.
+- [docs/](docs/): infografías.
 - [Manual del solicitante](manual-gestion-pagos-solicitante.html).

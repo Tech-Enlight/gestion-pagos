@@ -15,6 +15,7 @@ import type { NsEstado } from "./logic";
 import { useNsReadiness } from "./useNsReadiness";
 import "../planeacion/planeacion.css";
 import "./ejecucion.css";
+import { leerNotas } from "../../lib/notas";
 
 interface Props {
   /** Todas las solicitudes (también las pagadas: alimentan "Pagado esta semana"). */
@@ -292,8 +293,8 @@ const EjecucionPagos: React.FC<Props> = ({
 
                 <div style={{ padding: "0 16px 14px" }}>
                   <label htmlFor="ej-nota" style={{ display: "block", fontSize: 11, color: T.textMuted, fontFamily: T.fontAlt, fontWeight: 500, marginBottom: 4 }}>Nota de Finanzas</label>
-                  {typeof selected.financeObservations === "string" && selected.financeObservations && (
-                    <div style={{ fontSize: 12, color: T.textSub, fontFamily: T.fontAlt, marginBottom: 6, overflowWrap: "anywhere" }}>Última: {selected.financeObservations}</div>
+                  {leerNotas(selected.financeObservations).length > 0 && (
+                    <div style={{ fontSize: 12, color: T.textSub, fontFamily: T.fontAlt, marginBottom: 6, overflowWrap: "anywhere" }}>Última: {leerNotas(selected.financeObservations).at(-1)!.text}</div>
                   )}
                   <div style={{ display: "flex", gap: 8 }}>
                     <input id="ej-nota" type="text" className="dp-input" value={nota} maxLength={300} placeholder="Añadir nota…" onChange={(e) => setNota(e.target.value)}

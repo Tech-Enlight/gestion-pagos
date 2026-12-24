@@ -8,6 +8,8 @@ import type { Request } from "../data/mockData";
 import { fetchCecoList, type NSCeco } from "../services/sheets";
 import { csvCell, downloadCsv, todayStamp } from "../lib/csv";
 import { cecoDisplayName } from "../lib/ceco";
+import { fechaNota, leerNotas } from "../lib/notas";
+import { ComprobanteEditor } from "./ComprobanteEditor";
 import {
   Banknote,
   CalendarClock,
@@ -79,6 +81,8 @@ interface Props {
   onCreateRequest?: () => void;
   /** T/C vigente para equivalencias en MXN (solo si el real ya cargó). */
   exchangeRate?: number;
+  /** Solo Finanzas: guardar el comprobante de una solicitud ya pagada. */
+  onSaveProof?: (id: string, comprobante: string) => Promise<void>;
 }
 
 const statuses = [
@@ -111,6 +115,7 @@ const RequestExplorer: React.FC<Props> = ({
   mode = "explorer",
   onCreateRequest,
   exchangeRate,
+  onSaveProof,
 }) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Todos");
@@ -1113,15 +1118,23 @@ const RequestExplorer: React.FC<Props> = ({
                       {selected.serviceDelivery && <DetailRow label="Prestación" value={selected.serviceDelivery} />}
                       {selected.proposal && <DetailRow label="Propuesta" value={selected.proposal} />}
                       {selected.invoiceLink && <DetailRow label="Link Factura" value={selected.invoiceLink} isLink />}
-                      {selected.paymentProof && <DetailRow label="Comprobante" value={selected.paymentProof} isLink />}
+                      {selected.paymentProof && <DetailRow label="Comprobante" value={selected.paymentProof} isLink={/^(https?:\/\/|www\.)/i.test(selected.paymentProof)} />}
+                      {onSaveProof && selected.status === STATUS.PAID && (
+                        <ComprobanteEditor key={selected.id} requestId={selected.id} value={selected.paymentProof} onSave={onSaveProof} />
+                      )}
                       {selected.financeObservations && (
                         <div className="pt-2" style={{ borderTop: "1px solid var(--border-on-dark)" }}>
                           <p className="text-[11px] uppercase tracking-wider mb-1 font-semibold" style={{ color: "var(--wa-60)" }}>
                             Observaciones de Finanzas
                           </p>
-                          <p className="text-xs leading-relaxed" style={{ color: "var(--wa-70)" }}>
-                            {selected.financeObservations}
-                          </p>
+                          {leerNotas(selected.financeObservations).reverse().map((n, i) => (
+                            <p key={i} className="text-xs leading-relaxed mb-2" style={{ color: "var(--wa-70)", overflowWrap: "anywhere" }}>
+                              {n.text}
+                              <span className="block text-[11px]" style={{ color: "var(--wa-60)" }}>
+                                {[n.user, fechaNota(n.timestamp)].filter(Boolean).join(" · ")}
+                              </span>
+                            </p>
+                          ))}
                         </div>
                       )}
                     </div>

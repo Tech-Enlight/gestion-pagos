@@ -43,3 +43,9 @@ NetSuite_Integration_Reference.md
 
 # Notas locales, no se versionan
 *.local.md
+
+
+# Documentación interna: solo local, porque el repositorio es público
+CLAUDE.md
+docs/diseno-cuentas-por-pagar.md
+docs/mock-cuentas-por-pagar.html

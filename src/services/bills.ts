@@ -1,5 +1,5 @@
 // Cuentas por pagar: facturas de proveedor abiertas en NetSuite (vendor bills), tengan o no solicitud en el portal.
-// Contrato del backend `GET /bills-vencidos` y reglas en docs/diseno-cuentas-por-pagar.md.
+// Contrato del backend `GET /bills-vencidos`.
 import type { Request } from "../data/mockData";
 import { STATUS } from "../data/mockData";
 
