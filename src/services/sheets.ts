@@ -359,7 +359,7 @@ export async function fetchBillsByBill(billId: string, oc?: string): Promise<NSB
   const res = await fetch(`${BASE}/pagos-por-bill?${qs}`, { headers: AUTH_HEADERS });
   if (!res.ok) throw new Error("Error al cargar pagos de NS");
   const data = await res.json();
-  data.bills = (data.bills || []).map((b: any) => ({ ...b, currency: normalizeCurrency(b.currency) }));
+  data.bills = unaFilaPorPago((data.bills || []).map((b: any) => ({ ...b, currency: normalizeCurrency(b.currency) })));
   return data as NSBillsResponse;
 }
 
@@ -376,6 +376,20 @@ export async function fetchPagosNsDe(r: Pick<Request, "tipoSolicitud" | "nsBillI
   return fetchBillsByOC(r.nsOcInternalId);
 }
 
+/**
+ * NetSuite devuelve cada pago una vez por cuenta: la real (banco o tarjeta) y la 119.01 "IVA pendiente de pago".
+ * Se deja una sola fila por pago, con la cuenta real; antes se guardaba la de IVA como si fuera el banco.
+ */
+export function unaFilaPorPago(bills: NSBill[]): NSBill[] {
+  const porPago = new Map<string, NSBill>();
+  for (const b of bills) {
+    const k = `${b.bill_id}/${b.payment_id}`;
+    const previa = porPago.get(k);
+    if (!previa || (/^119/.test(previa.bank_account ?? "") && b.bank_account)) porPago.set(k, b);
+  }
+  return [...porPago.values()];
+}
+
 export async function fetchBillsByOC(
   poInternalId: string
 ): Promise<NSBillsResponse> {
@@ -386,10 +400,10 @@ export async function fetchBillsByOC(
   const data = await res.json();
 
   // Normalize currency on each bill
-  data.bills = (data.bills || []).map((b: any) => ({
+  data.bills = unaFilaPorPago((data.bills || []).map((b: any) => ({
     ...b,
     currency: normalizeCurrency(b.currency),
-  }));
+  })));
 
   return data as NSBillsResponse;
 }

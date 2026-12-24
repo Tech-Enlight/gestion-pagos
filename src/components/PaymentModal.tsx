@@ -50,9 +50,11 @@ const BANK_OPTIONS = [
   "Citibanamex",
   "Otro",
 ];
-const PAYMENT_MODES = [
-  "Transferencia",
-];
+const MODE_TRANSFER = "Transferencia";
+const MODE_CARD = "Tarjeta de crédito (TDC)";
+const PAYMENT_MODES = [MODE_TRANSFER, MODE_CARD];
+// KEO y Clara son tarjetas de crédito: en NetSuite salen de cuentas 202, no de un banco (102).
+const isCardAccount = (bank: string | null | undefined) => /^202/.test(bank ?? "");
 const EXPENSE_TYPES = ["O&M", "Avance de Obra", "SG&A"];
 const OPERATION_TYPES = [
   "Pago a proveedor",
@@ -104,7 +106,7 @@ const PaymentModal: React.FC<Props> = ({
 
   // Shared state
   const [bankName, setBankName] = useState("");
-  const [paymentMode, setPaymentMode] = useState("Transferencia");
+  const [paymentMode, setPaymentMode] = useState(MODE_TRANSFER);
   const [expenseType, setExpenseType] = useState("");
   const [operationType, setOperationType] = useState("");
   const [ocStatus, setOcStatus] = useState(nsPoStatus ?? "");
@@ -140,6 +142,7 @@ const PaymentModal: React.FC<Props> = ({
       setSingleInvoiceNumber(activeBill.bill_number);
       if (activeBill.bank_account) {
         setBankName(activeBill.bank_account);
+        setPaymentMode(isCardAccount(activeBill.bank_account) ? MODE_CARD : MODE_TRANSFER);
       }
       if (activeBill.payment_tranid) {
         setSingleOperationRef(activeBill.payment_tranid);
@@ -387,7 +390,8 @@ const PaymentModal: React.FC<Props> = ({
           amountMXN: amtMXN,
           bankName: bankForRow,
           operationRef: ref,
-          paymentMode,
+          // El selector es uno para todo el lote; las tarjetas se reconocen por su cuenta
+          paymentMode: isCardAccount(bankForRow) ? MODE_CARD : paymentMode,
           invoiceNumber: invNum,
           invoiceLink: invLink,
           expenseType,
@@ -529,6 +533,11 @@ const PaymentModal: React.FC<Props> = ({
                     </option>
                   ))}
                 </select>
+                {isBulk && requests!.some((r) => isCardAccount(individualBanks[r.id])) && (
+                  <p className="text-white/60 text-xs mt-1">
+                    Los pagos con KEO o Clara se guardan como {MODE_CARD}.
+                  </p>
+                )}
                 {errors.paymentMode && (
                   <p className="text-red-400 text-xs mt-1">
                     {errors.paymentMode}
