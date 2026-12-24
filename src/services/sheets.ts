@@ -1,4 +1,5 @@
 import type { Role } from "../types/auth";
+import type { RegisteredInvoice } from "../lib/factura";
 import type { Request } from "../data/mockData";
 import type { Propuesta, PropuestaEvento } from "../types/propuestas";
 import type { Bill } from "./bills";
@@ -273,17 +274,17 @@ export async function fetchProjectById(projectId: string): Promise<{ internal_id
   }
 }
 
-export async function fetchInvoiceLinkByOC(ocNumber: string): Promise<{
-  drive_folder_url: string | null;
-  invoice_url: string | null;
-} | null> {
+/** Facturas registradas para la OC en Recepción de Facturas. [] = no hay; null = falló la consulta. */
+export async function fetchInvoicesByOC(ocNumber: string): Promise<RegisteredInvoice[] | null> {
   try {
     const res = await fetch(`${BASE}/link-factura?ocNumber=${encodeURIComponent(ocNumber)}`);
     if (!res.ok) return null;
     const data = await res.json();
-    return data.found
-      ? { drive_folder_url: data.drive_folder_url, invoice_url: data.invoice_url }
-      : null;
+    const matches: { invoiceNumber?: unknown; invoice_url?: string | null; folder_url?: string | null }[] = data.matches ?? [];
+    return matches.flatMap((m) => {
+      const url = m.invoice_url || m.folder_url;
+      return url ? [{ number: String(m.invoiceNumber ?? ""), url }] : [];
+    });
   } catch {
     return null;
   }

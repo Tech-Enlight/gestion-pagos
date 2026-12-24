@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { ChevronDown, ChevronUp, CheckCircle2, XCircle, HelpCircle } from "lucide-react";
 import type { PagoFlat, OcRecord, ForecastRecord, Decision, DecisionColor } from "../../services/decision";
-import { fetchInvoiceLinkByOC } from "../../services/sheets";
+import { fetchInvoicesByOC } from "../../services/sheets";
+import { findInvoiceUrl, type RegisteredInvoice } from "../../lib/factura";
 import { T, NUM, DECISION_COLORS } from "./tokens";
 import { fmtN, fmtMXN, fmtFecha, fmtMoney } from "./format";
 import { canDecideOn, normOcKey, ocApproval, OC_STATE_LABEL } from "./logic";
@@ -222,16 +223,18 @@ export const ExpandedPanel: React.FC<{
 
   // Invoice PDF from Recepción de Facturas, looked up live by OC so the
   // decision-maker can open the actual document before approving/rejecting.
-  const [invoiceUrl, setInvoiceUrl] = useState<string | null>(null);
+  const [invoices, setInvoices] = useState<RegisteredInvoice[]>([]);
   useEffect(() => {
     let cancelled = false;
-    setInvoiceUrl(null);
+    setInvoices([]);
     if (!p.oc) return;
-    fetchInvoiceLinkByOC(p.oc).then((result) => {
-      if (!cancelled) setInvoiceUrl(result?.invoice_url ?? result?.drive_folder_url ?? null);
+    fetchInvoicesByOC(p.oc).then((result) => {
+      if (!cancelled) setInvoices(result ?? []);
     });
     return () => { cancelled = true; };
   }, [p.oc]);
+  // Antes de pagar casi nunca hay N° de factura: con varias en la OC se muestran todas, sin suponer cuál es
+  const exactUrl = findInvoiceUrl(invoices, p.factura);
   const titleMap: Record<DecisionColor, string> = {
     verde: "✓ Procede el pago",
     rojo: "✗ No procede el pago",
@@ -275,12 +278,19 @@ export const ExpandedPanel: React.FC<{
       <div className="dp-grid-3" style={{ marginBottom: 14 }}>
         <ExpBlock title="Documento">
           <ExpField label="OC" value={p.oc || "—"} mono />
-          <ExpField
-            label="Factura"
-            value={invoiceUrl ? (p.factura || "Ver factura") : (p.factura || "—")}
-            mono
-            href={invoiceUrl}
-          />
+          {exactUrl || invoices.length === 0 ? (
+            <ExpField label="Factura" value={p.factura || "—"} mono href={exactUrl} />
+          ) : (
+            invoices.map((inv, i) => (
+              <ExpField
+                key={`${inv.url}-${i}`}
+                label={invoices.length === 1 ? "Factura de la OC" : `Factura de la OC ${i + 1}`}
+                value={inv.number || "Ver factura"}
+                mono
+                href={inv.url}
+              />
+            ))
+          )}
           <ExpField label="Concepto" value={p.concepto || "—"} />
           <ExpField label="Prestación" value={p.prest || "—"} />
         </ExpBlock>

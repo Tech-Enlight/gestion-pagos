@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { ModalShell } from "./ModalShell";
+import { InvoiceLinkHelp } from "./InvoiceLinkHelp";
+import { findInvoiceUrl, type RegisteredInvoice } from "../lib/factura";
 import type { Request, ExchangeRate } from "../data/mockData";
 import type { NSBill } from "../services/sheets";
 
@@ -11,9 +13,9 @@ interface Props {
   nsPaidBillsMap?: Record<string, NSBill[]>;
   nsPoStatus?: string;
   nsProjectClient?: string;
-  nsInvoiceLink?: string;
+  nsInvoices?: RegisteredInvoice[] | null;
   nsClientMap?: Record<string, string>;
-  nsInvoiceLinkMap?: Record<string, string>;
+  nsInvoicesMap?: Record<string, RegisteredInvoice[] | null>;
   nsOcStatusMap?: Record<string, string>;
   onConfirm: (id: string, paymentData: PaymentData) => void;
   onConfirmBulk?: (data: { id: string; paymentData: PaymentData }[]) => void;
@@ -73,9 +75,9 @@ const PaymentModal: React.FC<Props> = ({
   nsPaidBillsMap,
   nsPoStatus,
   nsProjectClient,
-  nsInvoiceLink,
+  nsInvoices,
   nsClientMap,
-  nsInvoiceLinkMap,
+  nsInvoicesMap,
   nsOcStatusMap,
   onConfirm,
   onConfirmBulk,
@@ -120,7 +122,7 @@ const PaymentModal: React.FC<Props> = ({
   );
   const [singleOperationRef, setSingleOperationRef] = useState("");
   const [singleInvoiceNumber, setSingleInvoiceNumber] = useState("");
-  const [invoiceLink, setInvoiceLink] = useState(nsInvoiceLink ?? "");
+  const [invoiceLink, setInvoiceLink] = useState("");
   const [client, setClient] = useState(nsProjectClient ?? "");
   const [serviceDelivery, setServiceDelivery] = useState("");
   const [paymentProof, setPaymentProof] = useState("");
@@ -129,15 +131,6 @@ const PaymentModal: React.FC<Props> = ({
   // Programar Pago (has an estimatedPaymentDate) was "Aplazado"; otherwise it was
   // approved straight to payment ("Autorizado").
   const getProposal = (r: Request) => (r.estimatedPaymentDate ? "Aplazado" : "Autorizado");
-
-  // Single mode: nsInvoiceLink arrives asynchronously (fetched after the modal
-  // is already open), so the useState initializer above misses it — sync it
-  // in once it resolves.
-  useEffect(() => {
-    if (!isBulk && nsInvoiceLink) {
-      setInvoiceLink(nsInvoiceLink);
-    }
-  }, [isBulk, nsInvoiceLink]);
 
   // Pre-fill from NS bill when available
   useEffect(() => {
@@ -151,11 +144,11 @@ const PaymentModal: React.FC<Props> = ({
       if (activeBill.payment_tranid) {
         setSingleOperationRef(activeBill.payment_tranid);
       }
-      if (activeBill.cep_url) {
-        setPaymentProof(activeBill.cep_url);
-      }
+      // Se limpian si el pago elegido no los trae, para no dejar los de otra factura
+      setPaymentProof(activeBill.cep_url ?? "");
+      setInvoiceLink(findInvoiceUrl(nsInvoices, activeBill.bill_number) ?? "");
     }
-  }, [activeBill]);
+  }, [activeBill, nsInvoices]);
 
   // Bulk-only state
   const [individualRefs, setIndividualRefs] = useState<Record<string, string>>({});
@@ -190,6 +183,7 @@ const PaymentModal: React.FC<Props> = ({
     const invMap: Record<string, string> = {};
     const bankMap: Record<string, string> = {};
     const proofMap: Record<string, string> = {};
+    const linkMap: Record<string, string> = {};
 
     requests!.forEach((r) => {
       const bills = nsPaidBillsMap[r.id] || [];
@@ -203,6 +197,8 @@ const PaymentModal: React.FC<Props> = ({
         if (bill.bill_number) invMap[r.id] = bill.bill_number;
         if (bill.bank_account) bankMap[r.id] = bill.bank_account;
         if (bill.cep_url) proofMap[r.id] = bill.cep_url;
+        const link = findInvoiceUrl(nsInvoicesMap?.[r.id], bill.bill_number);
+        if (link) linkMap[r.id] = link;
       }
     });
 
@@ -211,19 +207,14 @@ const PaymentModal: React.FC<Props> = ({
     setIndividualInvoices((prev) => ({ ...prev, ...invMap }));
     setIndividualBanks((prev) => ({ ...prev, ...bankMap }));
     setIndividualPaymentProofs((prev) => ({ ...prev, ...proofMap }));
-  }, [isBulk, nsPaidBillsMap, requests]);
+    setIndividualInvoiceLinks((prev) => ({ ...prev, ...linkMap }));
+  }, [isBulk, nsPaidBillsMap, nsInvoicesMap, requests]);
 
   useEffect(() => {
     if (isBulk && nsClientMap) {
       setIndividualClients((prev) => ({ ...prev, ...nsClientMap }));
     }
   }, [isBulk, nsClientMap]);
-
-  useEffect(() => {
-    if (isBulk && nsInvoiceLinkMap) {
-      setIndividualInvoiceLinks((prev) => ({ ...prev, ...nsInvoiceLinkMap }));
-    }
-  }, [isBulk, nsInvoiceLinkMap]);
 
   useEffect(() => {
     if (isBulk && nsOcStatusMap) {
@@ -241,6 +232,7 @@ const PaymentModal: React.FC<Props> = ({
       setIndividualInvoices((prev) => ({ ...prev, [id]: bill.bill_number || "" }));
       setIndividualBanks((prev) => ({ ...prev, [id]: bill.bank_account || "" }));
       setIndividualPaymentProofs((prev) => ({ ...prev, [id]: bill.cep_url || "" }));
+      setIndividualInvoiceLinks((prev) => ({ ...prev, [id]: findInvoiceUrl(nsInvoicesMap?.[id], bill.bill_number) ?? "" }));
     }
     setBulkFieldErrors((prev) => ({
       ...prev,
@@ -927,6 +919,12 @@ const PaymentModal: React.FC<Props> = ({
                             style={{ backgroundColor: "var(--enl-acero)", fontFamily: "Alexandria, sans-serif" }}
                             placeholder="Ej: https://..."
                           />
+                          <InvoiceLinkHelp
+                            link={individualInvoiceLinks[r.id] || ""}
+                            billNumber={individualInvoices[r.id]}
+                            invoices={nsInvoicesMap?.[r.id]}
+                            onPick={(url) => handleIndividualFieldChange("link", r.id, url)}
+                          />
                         </td>
                         <td className="px-3 py-2">
                           <input
@@ -1029,6 +1027,15 @@ const PaymentModal: React.FC<Props> = ({
                       className={`${inputClass} ${errors.invoiceLink ? "border-red-500" : ""}`}
                       style={inputStyle}
                       placeholder="URL del documento"
+                    />
+                    <InvoiceLinkHelp
+                      link={invoiceLink}
+                      billNumber={singleInvoiceNumber}
+                      invoices={nsInvoices}
+                      onPick={(url) => {
+                        setInvoiceLink(url);
+                        setErrors((p) => ({ ...p, invoiceLink: "" }));
+                      }}
                     />
                     {errors.invoiceLink && (
                       <p className="text-red-400 text-xs mt-1">{errors.invoiceLink}</p>

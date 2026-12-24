@@ -22,7 +22,8 @@ import { STATUS } from "../data/mockData";
 import type { Request, FinanceNote, ExchangeRate } from "../data/mockData";
 import { useAuth } from "../context/AuthContext";
 import type { PaymentData } from "./PaymentModal";
-import { fetchPagosNsDe, fetchInvoiceLinkByOC, nsRefDe } from "../services/sheets";
+import { fetchPagosNsDe, fetchInvoicesByOC, nsRefDe } from "../services/sheets";
+import type { RegisteredInvoice } from "../lib/factura";
 import type { NSBill } from "../services/sheets";
 
 interface Props {
@@ -72,9 +73,9 @@ const FinanceManagement: React.FC<Props> = ({
   const [nsPaidBills, setNsPaidBills] = useState<NSBill[] | null>(null);
   const [nsPoStatus, setNsPoStatus] = useState<string | null>(null);
   const [nsProjectClient, setNsProjectClient] = useState<string | null>(null);
-  const [nsInvoiceLink, setNsInvoiceLink] = useState<string | null>(null);
+  const [nsInvoices, setNsInvoices] = useState<RegisteredInvoice[] | null | undefined>(undefined);
   const [nsClientMap, setNsClientMap] = useState<Record<string, string> | null>(null);
-  const [nsInvoiceLinkMap, setNsInvoiceLinkMap] = useState<Record<string, string> | null>(null);
+  const [nsInvoicesMap, setNsInvoicesMap] = useState<Record<string, RegisteredInvoice[] | null> | null>(null);
   const [nsOcStatusMap, setNsOcStatusMap] = useState<Record<string, string> | null>(null);
   // For bulk: track which requests were blocked
   const [nsBulkBlocked, setNsBulkBlocked] = useState<string[]>([]);
@@ -256,9 +257,13 @@ const FinanceManagement: React.FC<Props> = ({
     setNsBlockMessage(null);
     setNsPoStatus(null);
     setNsProjectClient(null);
-    setNsInvoiceLink(null);
+    setNsInvoices(undefined);
     try {
-      const data = await fetchPagosNsDe(req);
+      // Juntas y antes de abrir: si las facturas llegaran después, podrían caer en el modal de otra solicitud
+      const [data, invoices] = await Promise.all([
+        fetchPagosNsDe(req),
+        req.poNumber ? fetchInvoicesByOC(req.poNumber) : Promise.resolve(undefined),
+      ]);
       const exactMatch = matchPaymentsForRequest(data.bills, req);
       const candidates = exactMatch.length > 0 ? exactMatch : findUnclaimedBills(data.bills);
       if (candidates.length === 0) {
@@ -276,11 +281,7 @@ const FinanceManagement: React.FC<Props> = ({
         setNsProjectClient(
           data.customer_code && data.customer_name ? `${data.customer_code} — ${data.customer_name}` : null
         );
-        if (req.poNumber) {
-          fetchInvoiceLinkByOC(req.poNumber).then(result => {
-            setNsInvoiceLink(result?.invoice_url ?? result?.drive_folder_url ?? null);
-          });
-        }
+        setNsInvoices(invoices);
         setPayTarget(req.id);
       }
     } catch (err) {
@@ -304,7 +305,7 @@ const FinanceManagement: React.FC<Props> = ({
 
     try {
       const allClientMap: Record<string, string> = {};
-      const allInvoiceLinkMap: Record<string, string> = {};
+      const allInvoicesMap: Record<string, RegisteredInvoice[] | null> = {};
       const allOcStatusMap: Record<string, string> = {};
 
       for (const req of selectedRequests) {
@@ -312,9 +313,9 @@ const FinanceManagement: React.FC<Props> = ({
           blocked.push(req.id);
           continue;
         }
-        const [data, invLink] = await Promise.all([
+        const [data, invoices] = await Promise.all([
           fetchPagosNsDe(req),
-          req.poNumber ? fetchInvoiceLinkByOC(req.poNumber) : Promise.resolve(null),
+          req.poNumber ? fetchInvoicesByOC(req.poNumber) : Promise.resolve(undefined),
         ]);
         const exactMatch = matchPaymentsForRequest(data.bills, req);
         const candidates = exactMatch.length > 0 ? exactMatch : findUnclaimedBills(data.bills);
@@ -327,8 +328,7 @@ const FinanceManagement: React.FC<Props> = ({
           if (data.customer_code && data.customer_name) {
             allClientMap[req.id] = `${data.customer_code} — ${data.customer_name}`;
           }
-          const resolvedInvoiceLink = invLink?.invoice_url ?? invLink?.drive_folder_url;
-          if (resolvedInvoiceLink) allInvoiceLinkMap[req.id] = resolvedInvoiceLink;
+          if (invoices !== undefined) allInvoicesMap[req.id] = invoices;
         }
       }
 
@@ -342,7 +342,7 @@ const FinanceManagement: React.FC<Props> = ({
       } else {
         setNsPaidBillsMap(allPaidBillsMap);
         setNsClientMap(allClientMap);
-        setNsInvoiceLinkMap(allInvoiceLinkMap);
+        setNsInvoicesMap(allInvoicesMap);
         setNsOcStatusMap(allOcStatusMap);
         // Filter selectedIds to only eligible, then open bulk payment modal
         setSelectedIds(eligible.map((r) => r.id));
@@ -1077,9 +1077,9 @@ const FinanceManagement: React.FC<Props> = ({
           nsPaidBills={nsPaidBills ?? undefined}
           nsPoStatus={nsPoStatus ?? undefined}
           nsProjectClient={nsProjectClient ?? undefined}
-          nsInvoiceLink={nsInvoiceLink ?? undefined}
+          nsInvoices={nsInvoices}
           onConfirm={handleMarkPaid}
-          onCancel={() => { setPayTarget(null); setNsPaidBills(null); setNsPoStatus(null); setNsProjectClient(null); setNsInvoiceLink(null); }}
+          onCancel={() => { setPayTarget(null); setNsPaidBills(null); setNsPoStatus(null); setNsProjectClient(null); setNsInvoices(undefined); }}
         />
       )}
       {estimatedDateTarget && selected && (
@@ -1119,11 +1119,11 @@ const FinanceManagement: React.FC<Props> = ({
           lastExchangeRate={lastExchangeRate}
           nsPaidBillsMap={nsPaidBillsMap ?? undefined}
           nsClientMap={nsClientMap ?? undefined}
-          nsInvoiceLinkMap={nsInvoiceLinkMap ?? undefined}
+          nsInvoicesMap={nsInvoicesMap ?? undefined}
           nsOcStatusMap={nsOcStatusMap ?? undefined}
           onConfirm={() => { }}
           onConfirmBulk={handleBulkMarkPaidConfirm}
-          onCancel={() => { setIsBulkPaying(false); setNsPaidBillsMap(null); setNsClientMap(null); setNsInvoiceLinkMap(null); setNsOcStatusMap(null); }}
+          onCancel={() => { setIsBulkPaying(false); setNsPaidBillsMap(null); setNsClientMap(null); setNsInvoicesMap(null); setNsOcStatusMap(null); }}
         />
       )}
     </div>
