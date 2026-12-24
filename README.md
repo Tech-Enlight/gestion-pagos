@@ -1,75 +1,55 @@
-# React + TypeScript + Vite
+# Portal de Pagos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación interna de Enlight para pedir, aprobar y dar seguimiento a pagos a proveedores.
 
-Currently, two official plugins are available:
+Producción: https://gestion-pagos-enlight.vercel.app (requiere cuenta de Google de Enlight).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Cómo funciona
 
-## React Compiler
+1. Un colaborador crea una solicitud a partir de una orden de compra.
+2. Finanzas arma la propuesta semanal en **Planeación**.
+3. La propuesta pasa por dos niveles de aprobación.
+4. Finanzas ejecuta el pago y lo marca como pagado con los datos de NetSuite.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Tecnología
 
-Note: This will impact Vite dev & build performances.
+- React 19, TypeScript, Vite y Tailwind CSS 4.
+- n8n como API, Google Sheets como almacenamiento y NetSuite como fuente de órdenes de compra, facturas y pagos.
+- Vercel para el despliegue.
 
-## Expanding the ESLint configuration
+## Desarrollo local
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Crea un archivo `.env` en la raíz (nunca se sube) con:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Variable | Para qué |
+|---|---|
+| `VITE_GOOGLE_CLIENT_ID` | Inicio de sesión con Google |
+| `VITE_N8N_WEBHOOK_BASE` | URL base de los webhooks de n8n |
+| `VITE_PORTAL_SHARED_SECRET` | Configuración del portal (pedirla a Tecnología) |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+No agregues llaves privadas con el prefijo `VITE_`.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+**Cuidado:** en local la aplicación usa los datos reales. Crear, aprobar o marcar pagos afecta producción y envía correos.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor local |
+| `npm run build` | Revisa tipos y compila |
+| `npm run lint` | Revisa el código |
+| `npm run check:tokens` | Comprueba que los colores coincidan con `src/index.css` |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## Despliegue
+
+Cada push a `main` se publica en Vercel. Los cambios de n8n se hacen aparte, en n8n cloud.
+
+## Documentación
+
+- [CLAUDE.md](CLAUDE.md): arquitectura, reglas de negocio, historial y pendientes.
+- [DESIGN.md](DESIGN.md): sistema de diseño.
+- [docs/](docs/): diseño de Cuentas por pagar e infografías.
+- [Manual del solicitante](manual-gestion-pagos-solicitante.html).

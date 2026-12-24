@@ -40,3 +40,6 @@ NetSuite_Integration_Reference.md
 *.njsproj
 *.sln
 *.sw?
+
+# Notas locales, no se versionan
+*.local.md
