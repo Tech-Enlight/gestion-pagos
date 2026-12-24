@@ -1120,7 +1120,11 @@ const RequestExplorer: React.FC<Props> = ({
                       {selected.invoiceLink && <DetailRow label="Link Factura" value={selected.invoiceLink} isLink />}
                       {selected.paymentProof && <DetailRow label="Comprobante" value={selected.paymentProof} isLink={/^(https?:\/\/|www\.)/i.test(selected.paymentProof)} />}
                       {onSaveProof && selected.status === STATUS.PAID && (
-                        <ComprobanteEditor key={selected.id} requestId={selected.id} value={selected.paymentProof} onSave={onSaveProof} />
+                        <ComprobanteEditor key={selected.id} requestId={selected.id} value={selected.paymentProof} onSave={async (id, paymentProof) => {
+                          await onSaveProof(id, paymentProof);
+                          // El detalle es una copia de la solicitud: sin esto seguiría mostrando el dato anterior.
+                          setSelected((s) => (s?.id === id ? { ...s, paymentProof } : s));
+                        }} />
                       )}
                       {selected.financeObservations && (
                         <div className="pt-2" style={{ borderTop: "1px solid var(--border-on-dark)" }}>
